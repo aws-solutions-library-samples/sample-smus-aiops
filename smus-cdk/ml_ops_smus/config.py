@@ -35,7 +35,7 @@ class GitConfig:
 
 # Single configuration instance
 config = GitConfig(
-    public_smus_aiops_org="aws-samples",
+    public_smus_aiops_org="aws-solutions-library-samples",
     public_smus_aiops_org_repo="sample-smus-aiops",
     public_smus_aiops_org_repo_folder="aiops-seed-code",
     public_repo_branch="main",

@@ -5,7 +5,7 @@ import requests
 import subprocess
 import shutil
 
-def create_github_repository(private_organization_name, repo_name, git_token):
+def create_github_repository(private_organization_name, repo_name, git_token, project_id):
     """Create a new GitHub repository in the specified organization or user account"""
     try:
         print(f"\nCreating GitHub repository: {private_organization_name}/{repo_name}")
@@ -18,7 +18,7 @@ def create_github_repository(private_organization_name, repo_name, git_token):
             'name': repo_name,            
             'private': True,
             'auto_init': True,
-            'description': f'Deploy repository for AIOps project'
+            'description': f'Deploy repository for AIOps project {project_id}'
         }
 
         # First, check if the organization exists
@@ -266,8 +266,14 @@ def lambda_handler(event, context):
         # Create deploy repository
         # Get organization name from environment variable (set from config)
         private_organization_name = os.environ.get('PRIVATE_GITHUB_ORGANIZATION')
-        repo_name = f"{project_id}-{domain_id}-deploy-repo"
-        deploy_repo = create_github_repository(private_organization_name, repo_name, git_token)
+
+        # Extract build repo name and create consistent deploy repo name
+        build_repo_name = build_repo.split('/')[-1]  # Get repo name from org/repo format
+        if build_repo_name.endswith('-build'):
+            repo_name = build_repo_name.replace('-build', '-deploy')
+        else:
+            repo_name = f"{build_repo_name}-deploy"
+        deploy_repo = create_github_repository(private_organization_name, repo_name, git_token, project_id)
         print(f"Created deploy repository: {deploy_repo}")
 
             
