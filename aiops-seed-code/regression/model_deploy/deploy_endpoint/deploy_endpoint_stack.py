@@ -35,6 +35,7 @@ from config.constants import (
     PROJECT_ID,
     MODEL_PACKAGE_GROUP_NAME,
     DEPLOY_ACCOUNT,
+    DEFAULT_DEPLOYMENT_REGION,
     ECR_REPO_ARN,
     MODEL_BUCKET_ARN,
     AMAZON_DATAZONE_DOMAIN,
@@ -102,6 +103,8 @@ class DeployEndpointStack(Stack):
     ):
 
         super().__init__(scope, id, **kwargs)
+
+        self.environment_name = id.split('-')[1]  # Extract the project ID part
 
         Tags.of(self).add("sagemaker:project-id", PROJECT_ID)
         Tags.of(self).add("sagemaker:project-name", PROJECT_NAME)
@@ -213,6 +216,9 @@ class DeployEndpointStack(Stack):
             ),
         )
 
+        # Define endpoint name first (needed for data capture config)
+        endpoint_name = f"{MODEL_PACKAGE_GROUP_NAME}-{AMAZON_DATAZONE_PROJECT}-{AMAZON_DATAZONE_SCOPENAME}"
+
         endpoint_config = sagemaker.CfnEndpointConfig(
             self,
             "EndpointConfig",
@@ -223,13 +229,24 @@ class DeployEndpointStack(Stack):
                     model.model_name
                 )
             ],
+            data_capture_config=sagemaker.CfnEndpointConfig.DataCaptureConfigProperty(
+                enable_capture=True,
+                initial_sampling_percentage=100,
+                destination_s3_uri=f"s3://sagemaker-model-monitor-{DEPLOY_ACCOUNT}-{DEFAULT_DEPLOYMENT_REGION}-{self.environment_name}/data-capture",
+                capture_options=[
+                    sagemaker.CfnEndpointConfig.CaptureOptionProperty(capture_mode="Input"),
+                    sagemaker.CfnEndpointConfig.CaptureOptionProperty(capture_mode="Output")
+                ],
+                capture_content_type_header=sagemaker.CfnEndpointConfig.CaptureContentTypeHeaderProperty(
+                    csv_content_types=["text/csv"],
+                    json_content_types=["application/json"]
+                )
+            )
         )
 
         endpoint_config.add_depends_on(model)
 
         # Sagemaker Endpoint
-        endpoint_name = f"{MODEL_PACKAGE_GROUP_NAME}-{AMAZON_DATAZONE_PROJECT}-{AMAZON_DATAZONE_SCOPENAME}"
-
         endpoint = sagemaker.CfnEndpoint(
             self,
             "Endpoint",
@@ -240,3 +257,4 @@ class DeployEndpointStack(Stack):
         endpoint.add_depends_on(endpoint_config)
 
         self.endpoint = endpoint
+        self.endpoint_name = endpoint_name
